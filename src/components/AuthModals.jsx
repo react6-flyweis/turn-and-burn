@@ -31,7 +31,7 @@ function Password({ placeholder = 'Enter your password...', value = '', onChange
 
 const Terms = () => (
   <>
-    I agree to the <a href="#/terms">terms of service</a> and <a href="#/terms">privacy policy.</a>
+    I agree to the <a href="#/terms">terms of service</a> and <a href="#/privacy">privacy policy.</a>
   </>
 );
 
