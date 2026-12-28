@@ -5,6 +5,7 @@ import { SignUpModal, LoginModal, ForgotModal, OtpModal } from './components/Aut
 import { FeedbackModal } from './components/FeedbackModal';
 import Home from './pages/Home';
 import { About, Contact, Terms, Blogs } from './pages/InfoPages';
+import { LegalDocPage, FaqPage } from './pages/LegalDocs';
 import CarDetail from './pages/CarDetail';
 import Inbox from './pages/Inbox';
 import { Listing, Favorites } from './pages/user/Listing';
@@ -23,7 +24,16 @@ export const routes = [
   ['/', Home, { role: 'guest' }, 'MacBook Pro 14" - 1 · Home'],
   ['/about', About, { role: 'guest' }, 'MacBook Pro 14" - 2 · About us'],
   ['/contact', Contact, { role: 'guest' }, 'MacBook Pro 14" - 3 · Contact'],
-  ['/terms', Terms, { role: 'guest' }, 'MacBook Pro 14" - 4 · Terms & Conditions'],
+  ['/terms', Terms, { role: 'guest' }, 'MacBook Pro 14" - 4 · Terms of Use'],
+  ['/legal', LegalDocPage, { role: 'guest', slug: 'terms', title: 'Legal & Policies' }, 'Legal & Policies'],
+  ['/privacy', LegalDocPage, { role: 'guest', slug: 'privacy' }, 'Privacy Policy'],
+  ['/rental-agreement', LegalDocPage, { role: 'guest', slug: 'rental-agreement' }, 'Vehicle Rental Agreement'],
+  ['/incidental-charges', LegalDocPage, { role: 'guest', slug: 'incidental-charges' }, 'Incidental Charges'],
+  ['/trip-fees', LegalDocPage, { role: 'guest', slug: 'trip-fees' }, 'Trip Fees Policy'],
+  ['/roadside-assistance', LegalDocPage, { role: 'guest', slug: 'roadside-assistance' }, 'Roadside Assistance Policy'],
+  ['/check-in-guide', LegalDocPage, { role: 'guest', slug: 'check-in-guide' }, 'Check-In Guide'],
+  ['/data-deletion', LegalDocPage, { role: 'guest', slug: 'data-deletion' }, 'Data Deletion Instructions'],
+  ['/faq', FaqPage, { role: 'guest' }, 'FAQ'],
   ['/car/:id', CarDetail, { role: 'guest' }, 'MacBook Pro 14" - 5 · Car detail'],
   ['/cars', Listing, { role: 'guest' }, 'MacBook Pro 14" - 7 · Car listing + filters (guest)'],
   ['/blogs', Blogs, { role: 'guest' }, 'MacBook Pro 14" - 21 · Blogs'],
@@ -34,7 +44,15 @@ export const routes = [
   ['/app/car/:id', CarDetail, { role: 'user' }, 'MacBook Pro 14" - 8 · Car detail (logged in)'],
   ['/app/about', About, { role: 'user' }, 'MacBook Pro 14" - 9 · About us'],
   ['/app/contact', Contact, { role: 'user' }, 'MacBook Pro 14" - 10 · Contact'],
-  ['/app/terms', Terms, { role: 'user' }, 'MacBook Pro 14" - 11 · Terms & Conditions'],
+  ['/app/terms', Terms, { role: 'user' }, 'MacBook Pro 14" - 11 · Terms of Use'],
+  ['/app/privacy', LegalDocPage, { role: 'user', slug: 'privacy' }, 'Privacy Policy (logged in)'],
+  ['/app/rental-agreement', LegalDocPage, { role: 'user', slug: 'rental-agreement' }, 'Vehicle Rental Agreement (logged in)'],
+  ['/app/incidental-charges', LegalDocPage, { role: 'user', slug: 'incidental-charges' }, 'Incidental Charges (logged in)'],
+  ['/app/trip-fees', LegalDocPage, { role: 'user', slug: 'trip-fees' }, 'Trip Fees Policy (logged in)'],
+  ['/app/roadside-assistance', LegalDocPage, { role: 'user', slug: 'roadside-assistance' }, 'Roadside Assistance Policy (logged in)'],
+  ['/app/check-in-guide', LegalDocPage, { role: 'user', slug: 'check-in-guide' }, 'Check-In Guide (logged in)'],
+  ['/app/data-deletion', LegalDocPage, { role: 'user', slug: 'data-deletion' }, 'Data Deletion Instructions (logged in)'],
+  ['/app/faq', FaqPage, { role: 'user' }, 'FAQ (logged in)'],
   ['/app/book', Book, {}, 'MacBook Pro 14" - 12 · Booking / checkout'],
   ['/app/booking-confirmed', BookingConfirmed, {}, 'MacBook Pro 14" - 13 · Booking details'],
   ['/app/bookings', Bookings, {}, 'MacBook Pro 14" - 14 · My Bookings'],
@@ -62,7 +80,16 @@ export const routes = [
   ['/host/analytics', Analytics, {}, 'MacBook Pro 14" - 47 · Analytics'],
   ['/host/more', Contact, { role: 'host', faq: true }, 'MacBook Pro 14" - 48 · More (Contact + FAQ)'],
   ['/host/about', About, { role: 'host' }, 'MacBook Pro 14" - 49 · About us'],
-  ['/host/terms', Terms, { role: 'host' }, 'MacBook Pro 14" - 50 · Terms & Conditions'],
+  ['/host/terms', Terms, { role: 'host' }, 'MacBook Pro 14" - 50 · Terms of Use'],
+  ['/host/legal', LegalDocPage, { role: 'host', slug: 'terms', title: 'Legal & Policies' }, 'Legal & Policies (host)'],
+  ['/host/privacy', LegalDocPage, { role: 'host', slug: 'privacy' }, 'Privacy Policy (host)'],
+  ['/host/rental-agreement', LegalDocPage, { role: 'host', slug: 'rental-agreement' }, 'Vehicle Rental Agreement (host)'],
+  ['/host/incidental-charges', LegalDocPage, { role: 'host', slug: 'incidental-charges' }, 'Incidental Charges (host)'],
+  ['/host/trip-fees', LegalDocPage, { role: 'host', slug: 'trip-fees' }, 'Trip Fees Policy (host)'],
+  ['/host/roadside-assistance', LegalDocPage, { role: 'host', slug: 'roadside-assistance' }, 'Roadside Assistance Policy (host)'],
+  ['/host/check-in-guide', LegalDocPage, { role: 'host', slug: 'check-in-guide' }, 'Check-In Guide (host)'],
+  ['/host/data-deletion', LegalDocPage, { role: 'host', slug: 'data-deletion' }, 'Data Deletion Instructions (host)'],
+  ['/host/faq', FaqPage, { role: 'host' }, 'FAQ (host)'],
   ['/host/blogs', Blogs, { role: 'host' }, 'MacBook Pro 14" - 52 · Blogs'],
   ['/host/profile', Profile, { role: 'host' }, 'MacBook Pro 14" - 53 · Profile'],
 ];
