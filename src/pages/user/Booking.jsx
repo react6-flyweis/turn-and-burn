@@ -290,7 +290,7 @@ export function AgreeBox() {
         Send me promotions and announcements via email
       </Checkbox>
       <Checkbox checked={agree} onChange={setAgree} className="check--dark">
-        I agree to pay the total shown and to the <a href="#/app/terms">Turn and Burn terms of services, cancellation policy</a> and I acknowledge the <a href="#/app/terms">privacy policy</a>.
+        I agree to pay the total shown and to the <a href="#/app/terms">Turn and Burn terms of services, cancellation policy</a> and I acknowledge the <a href="#/app/privacy">privacy policy</a>.
       </Checkbox>
     </div>
   );

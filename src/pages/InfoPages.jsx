@@ -5,6 +5,7 @@ import Layout from '../components/Layout';
 import { Testimonials } from '../components/Cards';
 import { img, blogPosts, LOREM, LOREM_LONG } from '../data';
 import { apiRequest, getCurrentUser } from '../lib/api';
+import { DocumentSections, LegalDocPage, OfficialFaqList } from './LegalDocs';
 
 const roleOf = (role) => role || 'guest';
 
@@ -1213,11 +1214,7 @@ function FaqAccordion({ openFaq, setOpenFaq }) {
   }
 
   if (!faqList || faqList.length === 0) {
-    return (
-      <div style={{ textAlign: 'center', padding: '30px 0', color: '#6b7280' }}>
-        <p>No FAQs available right now.</p>
-      </div>
-    );
+    return <OfficialFaqList defaultOpen={openFaq} />;
   }
 
   return (
@@ -1248,67 +1245,14 @@ export const termsSections = [
 ];
 
 export function TermsList({ endpoint = '/content/terms' }) {
-  const [terms, setTerms] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let active = true;
-    apiRequest(endpoint)
-      .then((res) => {
-        if (!active) return;
-        const sections = res?.data?.sections || [];
-        setTerms(sections);
-      })
-      .catch(() => {
-        if (!active) return;
-        setTerms([]);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [endpoint]);
-
-  if (loading) {
-    return (
-      <div style={{ padding: '40px 0', textAlign: 'center', color: '#6b7280' }}>
-        <p>Loading terms and policies...</p>
-      </div>
-    );
-  }
-
-  if (!terms || terms.length === 0) {
-    return (
-      <div style={{ padding: '40px 0', textAlign: 'center', color: '#6b7280' }}>
-        <p>No sections found for this policy.</p>
-      </div>
-    );
-  }
-
-  return terms.map((sec, idx) => (
-    <div className="terms__card" key={sec._id || idx}>
-      <h2>{sec.title}</h2>
-      <p>{sec.content}</p>
-    </div>
-  ));
+  const slug = endpoint.includes('privacy') ? 'privacy' : 'terms';
+  return <DocumentSections slug={slug} />;
 }
 
-export function Terms({ role, title = 'Terms & Conditions' }) {
+export function Terms({ role, title = 'Terms of Use' }) {
   const isPrivacy = title.toLowerCase().includes('privacy');
-  const endpoint = isPrivacy ? '/content/privacy' : '/content/terms';
-
-  return (
-    <Layout role={roleOf(role)}>
-      <section className="container terms">
-        <div className="section-head">
-          <h1>{title}</h1>
-        </div>
-        <TermsList endpoint={endpoint} />
-      </section>
-    </Layout>
-  );
+  const slug = isPrivacy ? 'privacy' : 'terms';
+  return <LegalDocPage role={roleOf(role)} slug={slug} title={title} />;
 }
 
 /* ---------------- Blogs (S21 / S22 / S52) ---------------- */

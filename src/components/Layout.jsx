@@ -292,7 +292,10 @@ export function Footer({ role = 'guest' }) {
   const links = [
     role !== 'host' && { label: 'Rent', to: role === 'user' ? '/app/cars' : '/cars' },
     { label: 'Blogs', to: `${b}/blogs` },
+    { label: 'FAQ', to: `${b}/faq` },
     { label: 'Terms & Conditions', to: `${b}/terms` },
+    { label: 'Privacy Policy', to: `${b}/privacy` },
+    { label: 'Policies', to: `${b}/rental-agreement` },
     { label: 'About us', to: `${b}/about` },
     { label: 'Contact', to: role === 'host' ? '/host/more' : `${b}/contact` },
   ].filter(Boolean);
