@@ -6,9 +6,9 @@ import Layout from '../../components/Layout';
 import { Field, Input, Select, Checkbox, Radio, Toggle, Modal } from '../../ui';
 import { PaymentFields, AgreeBox, SuccessModal } from '../user/Booking';
 import { TermsList } from '../InfoPages';
-import { img, LOREM_SHORT, LOREM_LONG } from '../../data';
+import { img } from '../../data';
 import { navigate, useRoute, Link } from '../../router';
-import { apiRequest } from '../../lib/api';
+import { apiRequest, getUploadLimits, mapsApi } from '../../lib/api';
 
 /* Order + labels exactly as in the Figma onboarding frames (S24 → S39) */
 export const STEPS = [
@@ -66,13 +66,21 @@ export function clearStoredDraft() {
   } catch {}
 }
 
-/* Address autocomplete with dynamic open Nominatim search */
+/* Address autocomplete powered by backend Google Maps proxy (/maps/*) */
 export function AddressInput({ value, setValue, label = 'Where is your car located?' }) {
   const [focus, setFocus] = useState(false);
   const [dynamicSuggestions, setDynamicSuggestions] = useState([]);
+  const [nearbySpots, setNearbySpots] = useState([]);
   const [searching, setSearching] = useState(false);
+  const [locLoading, setLocLoading] = useState(false);
 
-  // Debounced dynamic search against OpenStreetMap Nominatim
+  // Warm backend maps config & upload limits once
+  useEffect(() => {
+    mapsApi.getConfig().catch(() => {});
+    getUploadLimits().catch(() => {});
+  }, []);
+
+  // Debounced dynamic search against backend /maps/autocomplete
   useEffect(() => {
     const query = (value || '').trim();
     if (query.length < 3) {
@@ -82,46 +90,113 @@ export function AddressInput({ value, setValue, label = 'Where is your car locat
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&addressdetails=1&countrycodes=us,ca&limit=5`);
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data)) {
-            const list = data.map((item) => item.display_name);
-            setDynamicSuggestions(list);
-          }
+        const res = await mapsApi.autocomplete(query, 'US');
+        const list = res?.data?.predictions || res?.data?.suggestions || res?.data || [];
+        if (Array.isArray(list)) {
+          setDynamicSuggestions(
+            list.map((item) =>
+              typeof item === 'string'
+                ? { label: item, placeId: null }
+                : {
+                    label: item.description || item.formattedAddress || item.display_name || item.name || '',
+                    placeId: item.placeId || item.place_id || null,
+                  }
+            ).filter((s) => s.label)
+          );
         }
       } catch (err) {
-        console.warn('Geocode lookup warning:', err.message);
+        console.warn('Maps autocomplete warning:', err.message);
       } finally {
         setSearching(false);
       }
-    }, 400);
+    }, 350);
 
     return () => clearTimeout(timer);
   }, [value]);
 
-  const showList = focus && (dynamicSuggestions.length > 0 || (value.length > 0 && !dynamicSuggestions.includes(value)));
+  const handleSelectSuggestion = async (s) => {
+    setValue(s.label);
+    setFocus(false);
+    try {
+      if (s.placeId) {
+        const details = await mapsApi.placeDetails(s.placeId);
+        const formatted = details?.data?.formattedAddress || details?.data?.address;
+        if (formatted) setValue(formatted);
+        const lat = details?.data?.location?.lat ?? details?.data?.lat;
+        const lng = details?.data?.location?.lng ?? details?.data?.lng;
+        if (lat != null && lng != null) {
+          const nb = await mapsApi.nearby(lat, lng, 5000).catch(() => null);
+          const spots = nb?.data?.places || nb?.data || [];
+          if (Array.isArray(spots)) setNearbySpots(spots.slice(0, 3));
+        }
+      } else {
+        await mapsApi.geocode(s.label).catch(() => null);
+      }
+    } catch {
+      // keep user-selected label
+    }
+  };
+
+  const handleUseCurrentLocation = () => {
+    if (!navigator.geolocation) return;
+    setLocLoading(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const { latitude, longitude } = pos.coords;
+          const res = await mapsApi.reverseGeocode(latitude, longitude);
+          const formatted = res?.data?.formattedAddress || res?.data?.address;
+          if (formatted) setValue(formatted);
+          const nb = await mapsApi.nearby(latitude, longitude, 5000).catch(() => null);
+          const spots = nb?.data?.places || nb?.data || [];
+          if (Array.isArray(spots)) setNearbySpots(spots.slice(0, 3));
+        } catch (err) {
+          console.warn('Reverse geocode failed:', err.message);
+        } finally {
+          setLocLoading(false);
+        }
+      },
+      () => setLocLoading(false),
+      { timeout: 8000 }
+    );
+  };
+
+  const showList =
+    focus &&
+    (dynamicSuggestions.length > 0 ||
+      (value.length > 0 && !dynamicSuggestions.some((s) => s.label === value)));
 
   return (
     <Field label={label} className="addr">
-      <Input
-        placeholder="Type any address, city, or landmark (e.g. Central Park West, NY)..."
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        onFocus={() => setFocus(true)}
-        onBlur={() => setTimeout(() => setFocus(false), 250)}
-      />
+      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+        <Input
+          placeholder="Type any address, city, or landmark (e.g. Central Park West, NY)..."
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onFocus={() => setFocus(true)}
+          onBlur={() => setTimeout(() => setFocus(false), 250)}
+        />
+        <button
+          type="button"
+          className="btn btn-outline"
+          onClick={handleUseCurrentLocation}
+          disabled={locLoading}
+          style={{ whiteSpace: 'nowrap', flexShrink: 0 }}
+        >
+          {locLoading ? 'Locating...' : 'Use GPS'}
+        </button>
+      </div>
       {showList && (
         <div className="addr__list">
-          {dynamicSuggestions.map((s) => (
-            <button type="button" key={s} onMouseDown={() => { setValue(s); setFocus(false); }}>
+          {dynamicSuggestions.map((s, idx) => (
+            <button type="button" key={s.placeId || `${s.label}-${idx}`} onMouseDown={() => handleSelectSuggestion(s)}>
               <span>
                 <MdLocationOn size={26} />
               </span>
-              {s}
+              {s.label}
             </button>
           ))}
-          {dynamicSuggestions.length === 0 && (
+          {dynamicSuggestions.length === 0 && !searching && (
             <button type="button" onMouseDown={() => setFocus(false)}>
               <span>
                 <MdLocationOn size={26} />
@@ -129,6 +204,11 @@ export function AddressInput({ value, setValue, label = 'Where is your car locat
               Use entered location: &quot;{value}&quot;
             </button>
           )}
+        </div>
+      )}
+      {nearbySpots.length > 0 && (
+        <div style={{ marginTop: '6px', fontSize: '12px', color: '#64748b' }}>
+          Nearby pick-up spots: {nearbySpots.map((p) => p.name || p.formattedAddress).filter(Boolean).join(', ')}
         </div>
       )}
     </Field>

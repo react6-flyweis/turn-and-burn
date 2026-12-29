@@ -6,7 +6,7 @@ import { MdOutlineLocationOn } from 'react-icons/md';
 import Layout from '../../components/Layout';
 import { Field, Input, Checkbox, Toggle, Modal, Select } from '../../ui';
 import { CarSections, LicenseFields, GoalFields, AvailabilityFields, DetailsFields, PriceRange, UploadTile, AddressInput } from './Onboarding';
-import { img, LOREM_SHORT, LOREM_LONG } from '../../data';
+import { img } from '../../data';
 import { navigate, useRoute, Link } from '../../router';
 import { apiRequest } from '../../lib/api';
 

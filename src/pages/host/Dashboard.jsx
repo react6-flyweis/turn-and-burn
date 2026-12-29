@@ -7,7 +7,7 @@ import Layout from '../../components/Layout';
 import { DateRangeModal } from '../../components/Search';
 import { Modal, Field, Input, Select } from '../../ui';
 import { SearchField, SortPopover, ListingStatusPopover, VehiclePopover, TripStatusPopover, StatusMenu, Thumb } from './HostShared';
-import { img, fleetThumbs, tripThumbs, hostVehicles, LOREM_SHORT } from '../../data';
+import { img, fleetThumbs, tripThumbs } from '../../data';
 import { navigate } from '../../router';
 import { apiRequest } from '../../lib/api';
 
@@ -1198,7 +1198,7 @@ export function HostTrips({ tab = 'booked' }) {
         <div className="trips__head">
           <div>
             <h1>Trips</h1>
-            <p>{LOREM_SHORT}</p>
+            <p>Track your upcoming, active, and completed host reservations.</p>
           </div>
           <div className="trips__tools">
             <div className="seg-blue">
@@ -1212,7 +1212,20 @@ export function HostTrips({ tab = 'booked' }) {
             <VehiclePopover onSelectionChange={(ids) => setSelectedVehicleFilter(ids?.length === 1 ? ids[0] : null)} />
           </div>
         </div>
-        {loading && <p style={{ color: '#888', padding: '10px 0' }}>Loading host reservations...</p>}
+        {loading && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: '12px 0' }} aria-label="Loading host reservations">
+            {[0, 1, 2].map((k) => (
+              <div key={k} style={{ display: 'grid', gridTemplateColumns: '120px 1fr 120px', gap: 16, alignItems: 'center', padding: 14, border: '1px solid #e2e8f0', borderRadius: 12 }}>
+                <span className="skeleton" style={{ width: '100%', height: 76, borderRadius: 8 }} />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <span className="skeleton skeleton--title" style={{ width: '48%' }} />
+                  <span className="skeleton skeleton--text" style={{ width: '70%' }} />
+                </div>
+                <span className="skeleton" style={{ width: '100%', height: 36, borderRadius: 8 }} />
+              </div>
+            ))}
+          </div>
+        )}
         {!loading && serverBookings.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '60px 20px', color: '#888' }}>
             <p style={{ fontSize: '18px', fontWeight: 600, color: '#333', marginBottom: '8px' }}>

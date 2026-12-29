@@ -59,7 +59,7 @@ export default function HostLanding() {
       <section className="container how">
         <div className="section-head">
           <h2>How to Build a Successful Car Rental Business on Turn and Burn</h2>
-          <p className="small">Lorem Ipsum is simply dummy text of the printing and typesetting industry.</p>
+          <p className="small">Set your schedule, offer great service, and grow your fleet at your own pace.</p>
         </div>
         <div className="how__grid">
           <div className="how__col">
@@ -115,7 +115,7 @@ export default function HostLanding() {
       <section className="container earn">
         <div className="section-head">
           <h2>How much could you earn on Turn and Burn?</h2>
-          <p className="small">Lorem Ipsum is simply dummy text of the printing and typesetting industry.</p>
+          <p className="small">Estimated average earnings based on active host listings and monthly demand.</p>
         </div>
         <div className="earn__stats">
           {[
