@@ -4,7 +4,7 @@ import { FaStar } from 'react-icons/fa';
 import Layout from '../../components/Layout';
 import { DateRangeModal } from '../../components/Search';
 import { Thumb } from './HostShared';
-import { img, LOREM_SHORT } from '../../data';
+import { img } from '../../data';
 import { apiRequest, downloadFile } from '../../lib/api';
 
 const MONTH_NAMES = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];

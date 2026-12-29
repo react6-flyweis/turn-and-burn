@@ -1,5 +1,6 @@
 import { Router, Link } from './router';
 import { UIProvider, useUI } from './ui';
+import { AuthProvider, useAuth } from './lib/authStore';
 import { UserMenu, HostMenu, LogoutModal } from './components/Layout';
 import { SignUpModal, LoginModal, ForgotModal, OtpModal } from './components/AuthModals';
 import { FeedbackModal } from './components/FeedbackModal';
@@ -198,12 +199,76 @@ function GlobalModals() {
   }
 }
 
-export default function App() {
+function SessionExpiredBanner() {
+  const { sessionExpired, clearExpiredNotice } = useAuth();
+  const { open } = useUI();
+  if (!sessionExpired) return null;
+  return (
+    <div
+      role="alert"
+      style={{
+        position: 'fixed',
+        bottom: 20,
+        left: '50%',
+        transform: 'translateX(-50%)',
+        zIndex: 10000,
+        background: '#0f172a',
+        color: '#fff',
+        padding: '12px 18px',
+        borderRadius: 12,
+        boxShadow: '0 10px 30px rgba(15, 23, 42, 0.28)',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 14,
+        fontSize: 14,
+      }}
+    >
+      <span>Your session has expired. Please log in again.</span>
+      <button
+        type="button"
+        onClick={() => {
+          clearExpiredNotice();
+          open('login');
+        }}
+        style={{
+          background: '#0075ff',
+          color: '#fff',
+          borderRadius: 8,
+          padding: '6px 12px',
+          fontWeight: 600,
+          fontSize: 13,
+        }}
+      >
+        Log in
+      </button>
+      <button
+        type="button"
+        aria-label="Dismiss"
+        onClick={clearExpiredNotice}
+        style={{ color: '#94a3b8', fontSize: 18, lineHeight: 1 }}
+      >
+        ×
+      </button>
+    </div>
+  );
+}
+
+function AppShell() {
+  const { open } = useUI();
   const table = [...routes.map(([p, C, props]) => [p, C, props]), ['/screens', Screens]];
   return (
-    <UIProvider>
+    <AuthProvider onExpired={() => open('login')}>
       <Router routes={table} fallback={NotFound} />
       <GlobalModals />
+      <SessionExpiredBanner />
+    </AuthProvider>
+  );
+}
+
+export default function App() {
+  return (
+    <UIProvider>
+      <AppShell />
     </UIProvider>
   );
 }

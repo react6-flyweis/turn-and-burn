@@ -4,7 +4,7 @@ import { FaStar, FaHeart } from 'react-icons/fa';
 import { TbGauge, TbPalette, TbGasStation } from 'react-icons/tb';
 import Layout from '../components/Layout';
 import { CarCard } from '../components/Cards';
-import { img, carAt, cars, formatVehicle } from '../data';
+import { img, formatVehicle } from '../data';
 import { navigate, useRoute } from '../router';
 import { useUI } from '../ui';
 import { apiRequest } from '../lib/api';
@@ -96,15 +96,24 @@ export default function CarDetail({ role = 'guest' }) {
               if (sRes?.data) setHostReviewSummary(sRes.data);
             })
             .catch(() => {});
+
+          apiRequest(`/reviews/host/${hostId}`)
+            .then((rRes) => {
+              if (!active) return;
+              const hList = Array.isArray(rRes?.data)
+                ? rRes.data
+                : Array.isArray(rRes?.data?.reviews)
+                  ? rRes.data.reviews
+                  : [];
+              if (hList.length > 0) {
+                setVehicleReviews((prev) => (prev.length > 0 ? prev : hList));
+              }
+            })
+            .catch(() => {});
         }
       })
       .catch((err) => {
         console.warn('Could not load vehicle from API:', err.message);
-        // Fallback: check local cars catalogue first (e.g., id 3 = Audi A8 L)
-        const localMatch = cars.find((c) => String(c.id) === String(carId));
-        if (localMatch && active) {
-          setVehicle(localMatch);
-        }
 
         // Also search vehicles array from API if possible
         apiRequest('/vehicles/search')
@@ -219,9 +228,45 @@ export default function CarDetail({ role = 'guest' }) {
   if (loading && !vehicle) {
     return (
       <Layout role={role}>
-        <div className="container" style={{ padding: '80px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '60vh' }}>
-          <div className="spinner" style={{ width: 44, height: 44, border: '4px solid #e2e8f0', borderTopColor: 'var(--blue, #2d55fb)', borderRadius: '50%', marginBottom: 16 }} />
-          <p style={{ color: '#64748b', fontSize: 16, fontWeight: 500 }}>Loading vehicle details...</p>
+        <div className="container" style={{ padding: '40px 0 80px' }} aria-label="Loading vehicle details">
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.4fr) minmax(0, 1fr)', gap: 28, alignItems: 'start' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <span className="skeleton" style={{ width: '100%', height: 380, borderRadius: 16 }} />
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 12 }}>
+                {[0, 1, 2, 3].map((k) => (
+                  <span key={k} className="skeleton" style={{ width: '100%', height: 78, borderRadius: 10 }} />
+                ))}
+              </div>
+              <span className="skeleton skeleton--title" style={{ width: '55%' }} />
+              <span className="skeleton skeleton--text" style={{ width: '90%' }} />
+              <span className="skeleton skeleton--text" style={{ width: '75%' }} />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, padding: 20, border: '1px solid #e2e8f0', borderRadius: 16 }}>
+              <span className="skeleton skeleton--title" style={{ width: '45%' }} />
+              <span className="skeleton" style={{ width: '100%', height: 48 }} />
+              <span className="skeleton" style={{ width: '100%', height: 48 }} />
+              <span className="skeleton" style={{ width: '100%', height: 110 }} />
+              <span className="skeleton" style={{ width: '100%', height: 48, borderRadius: 999 }} />
+            </div>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
+
+  if (!loading && !vehicle) {
+    return (
+      <Layout role={role}>
+        <div className="container empty-state" style={{ padding: '100px 16px', minHeight: '55vh' }}>
+          <h2 style={{ color: '#0f172a', marginBottom: 8 }}>Vehicle not found</h2>
+          <p style={{ marginBottom: 20 }}>This vehicle may have been removed or is no longer available.</p>
+          <button
+            type="button"
+            className="btn btn-primary btn-pill"
+            onClick={() => navigate(role === 'user' ? '/app/cars' : '/cars')}
+          >
+            Browse available cars
+          </button>
         </div>
       </Layout>
     );

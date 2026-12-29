@@ -5,18 +5,19 @@ import { IoClose } from 'react-icons/io5';
 import Layout from '../../components/Layout';
 import { DateRangeModal } from '../../components/Search';
 import { Modal, ModalHeader, Select, Radio, Field, Input, Checkbox } from '../../ui';
-import { img, LOREM } from '../../data';
+import { img } from '../../data';
 import { PaymentFields, AgreeBox, SuccessModal } from './Booking';
 import { InvoiceModal } from '../../components/InvoiceModal';
 import { navigate } from '../../router';
-import { apiRequest, getCurrentUser, setCurrentUser, downloadFile, clearSession } from '../../lib/api';
+import { apiRequest, downloadFile, clearSession } from '../../lib/api';
+import { useAuth } from '../../lib/authStore';
 
 function PageTitle({ title, children, right }) {
   return (
     <div className="page-title">
       <div>
         <h1>{title}</h1>
-        <p>{children || LOREM}</p>
+        {children && <p>{children}</p>}
       </div>
       {right}
     </div>
@@ -190,13 +191,14 @@ export function SavedLocations() {
 
 /* Figma: "MacBook Pro 14 - 19" (user) / "MacBook Pro 14 - 53" (host) — Profile */
 export function Profile({ role = 'user' }) {
-  const [user, setUser] = useState(() => getCurrentUser() || {});
-  const [fullName, setFullName] = useState('');
-  const [gender, setGender] = useState('Female');
-  const [country, setCountry] = useState('US');
-  const [language, setLanguage] = useState('English');
+  const { user: authUser, setProfile, refreshProfile } = useAuth();
+  const user = authUser || {};
+  const [fullName, setFullName] = useState(() => `${user.firstName || ''} ${user.lastName || ''}`.trim());
+  const [gender, setGender] = useState(user.gender || 'Female');
+  const [country, setCountry] = useState(user.country || 'US');
+  const [language, setLanguage] = useState(user.language || 'English');
   const [langOptions, setLangOptions] = useState(['English', 'Hindi', 'Bengali', 'Gujarati', 'Kannada', 'Malayalam', 'Marathi', 'Tamil', 'Telugu']);
-  const [timeZone, setTimeZone] = useState('Chicago (GMT-5)');
+  const [timeZone, setTimeZone] = useState(user.timeZone || 'Chicago (GMT-5)');
   const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(false);
 
@@ -212,25 +214,18 @@ export function Profile({ role = 'user' }) {
       })
       .catch(() => {});
 
-    apiRequest('/users/me')
-      .then((res) => {
-        if (!active) return;
-        const u = res?.data || {};
-        setUser(u);
-        setCurrentUser(u);
-        setFullName(`${u.firstName || ''} ${u.lastName || ''}`.trim() || 'User');
-        if (u.gender) setGender(u.gender);
-        if (u.country) setCountry(u.country);
-        if (u.language) setLanguage(u.language);
-        if (u.timeZone) setTimeZone(u.timeZone);
-      })
-      .catch((err) => {
-        console.warn('Could not load current user from API:', err.message);
-      });
+    refreshProfile().then((u) => {
+      if (!active || !u) return;
+      setFullName(`${u.firstName || ''} ${u.lastName || ''}`.trim() || 'User');
+      if (u.gender) setGender(u.gender);
+      if (u.country) setCountry(u.country);
+      if (u.language) setLanguage(u.language);
+      if (u.timeZone) setTimeZone(u.timeZone);
+    });
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshProfile]);
 
   const handleSave = async () => {
     setLoading(true);
@@ -250,8 +245,7 @@ export function Profile({ role = 'user' }) {
         },
       });
       if (res?.data) {
-        setUser(res.data);
-        setCurrentUser(res.data);
+        setProfile(res.data);
       }
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
@@ -274,8 +268,7 @@ export function Profile({ role = 'user' }) {
         body: formData,
       });
       if (res?.data) {
-        setUser(res.data);
-        setCurrentUser(res.data);
+        setProfile(res.data);
       }
     } catch (err) {
       alert(err.message || 'Failed to upload profile photo');
@@ -343,10 +336,161 @@ export function Profile({ role = 'user' }) {
           </Field>
         </div>
 
-        <DriverLicenseSection user={user} onUpdate={(updated) => setUser(updated)} />
+        <DriverLicenseSection user={user} onUpdate={(updated) => setProfile(updated)} />
+        <AccountSettingsSection />
         <DeactivateAccountSection />
       </div>
     </Layout>
+  );
+}
+
+function AccountSettingsSection() {
+  const [settings, setSettings] = useState({
+    appLock: false,
+    biometricUnlock: false,
+    stealthNotifications: false,
+    hideContentInNotifications: false,
+    blurAppSwitcher: false,
+    push: { booking: true, payment: true, chat: true, discount: false },
+  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [deviceToken, setDeviceToken] = useState('');
+  const [devicePlatform, setDevicePlatform] = useState('web');
+  const [deviceMsg, setDeviceMsg] = useState('');
+  const [saveMsg, setSaveMsg] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    apiRequest('/users/me/settings')
+      .then((res) => {
+        if (!active) return;
+        if (res?.data) {
+          setSettings((prev) => ({
+            ...prev,
+            ...res.data,
+            push: { ...prev.push, ...(res.data.push || {}) },
+          }));
+        }
+      })
+      .catch(() => {})
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const handleSaveSettings = async () => {
+    setSaving(true);
+    setSaveMsg('');
+    try {
+      await apiRequest('/users/me/settings', {
+        method: 'PATCH',
+        body: settings,
+      });
+      setSaveMsg('Settings saved.');
+      setTimeout(() => setSaveMsg(''), 3000);
+    } catch (err) {
+      setSaveMsg(err?.message || 'Failed to save settings.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRegisterDevice = async () => {
+    const tok = deviceToken.trim();
+    if (!tok) return;
+    setDeviceMsg('');
+    try {
+      await apiRequest('/users/me/devices', {
+        method: 'POST',
+        body: { token: tok, platform: devicePlatform },
+      });
+      setDeviceMsg('Device registered for push notifications.');
+    } catch (err) {
+      setDeviceMsg(err?.message || 'Failed to register device.');
+    }
+  };
+
+  const handleUnregisterDevice = async () => {
+    const tok = deviceToken.trim();
+    if (!tok) return;
+    setDeviceMsg('');
+    try {
+      await apiRequest(`/users/me/devices/${encodeURIComponent(tok)}`, {
+        method: 'DELETE',
+      });
+      setDeviceMsg('Device removed from push notifications.');
+      setDeviceToken('');
+    } catch (err) {
+      setDeviceMsg(err?.message || 'Failed to remove device.');
+    }
+  };
+
+  const toggle = (key) => setSettings((p) => ({ ...p, [key]: !p[key] }));
+  const togglePush = (key) => setSettings((p) => ({ ...p, push: { ...p.push, [key]: !p.push[key] } }));
+
+  return (
+    <div style={{ marginTop: '36px', border: '1px solid #e2e8f0', backgroundColor: '#fff', borderRadius: '12px', padding: '24px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
+        <div>
+          <h3 style={{ margin: 0, color: '#0f172a', fontSize: '18px', fontWeight: 600 }}>App &amp; Notification Settings</h3>
+          <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '13px' }}>Manage privacy locks, push notification categories, and registered devices.</p>
+        </div>
+        <button type="button" className="btn btn-primary" onClick={handleSaveSettings} disabled={saving || loading}>
+          {saving ? 'Saving...' : 'Save Settings'}
+        </button>
+      </div>
+      {saveMsg && <p style={{ fontSize: '13px', color: saveMsg.includes('Failed') ? '#dc2626' : '#16a34a', marginBottom: '12px' }}>{saveMsg}</p>}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px', marginBottom: '18px' }}>
+        {[
+          ['appLock', 'App Lock'],
+          ['biometricUnlock', 'Biometric Unlock'],
+          ['stealthNotifications', 'Stealth Notifications'],
+          ['hideContentInNotifications', 'Hide Notification Content'],
+          ['blurAppSwitcher', 'Blur App Switcher'],
+        ].map(([k, label]) => (
+          <label key={k} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', color: '#334155', cursor: 'pointer' }}>
+            <input type="checkbox" checked={Boolean(settings[k])} onChange={() => toggle(k)} />
+            {label}
+          </label>
+        ))}
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px', paddingTop: '12px', borderTop: '1px solid #f1f5f9', marginBottom: '18px' }}>
+        {[
+          ['booking', 'Booking Alerts'],
+          ['payment', 'Payment Alerts'],
+          ['chat', 'Chat Messages'],
+          ['discount', 'Promotions & Discounts'],
+        ].map(([k, label]) => (
+          <label key={k} style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', color: '#334155', cursor: 'pointer' }}>
+            <input type="checkbox" checked={Boolean(settings.push?.[k])} onChange={() => togglePush(k)} />
+            {label}
+          </label>
+        ))}
+      </div>
+      <div style={{ paddingTop: '12px', borderTop: '1px solid #f1f5f9' }}>
+        <strong style={{ display: 'block', fontSize: '14px', color: '#0f172a', marginBottom: '8px' }}>Push Notification Device</strong>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <Input
+            placeholder="FCM device token..."
+            value={deviceToken}
+            onChange={(e) => setDeviceToken(e.target.value)}
+            style={{ flex: '1 1 240px' }}
+          />
+          <select
+            value={devicePlatform}
+            onChange={(e) => setDevicePlatform(e.target.value)}
+            style={{ padding: '10px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff' }}
+          >
+            <option value="web">Web</option>
+            <option value="android">Android</option>
+            <option value="ios">iOS</option>
+          </select>
+          <button type="button" className="btn btn-outline" onClick={handleRegisterDevice}>Register</button>
+          <button type="button" className="btn btn-outline" onClick={handleUnregisterDevice}>Remove</button>
+        </div>
+        {deviceMsg && <p style={{ fontSize: '13px', color: deviceMsg.includes('Failed') ? '#dc2626' : '#16a34a', marginTop: '8px' }}>{deviceMsg}</p>}
+      </div>
+    </div>
   );
 }
 
@@ -746,13 +890,6 @@ function AddPaymentMethodModal({ onClose, onAdded }) {
   );
 }
 
-const paymentsFallback = [
-  ['Sep 9, 2026, 04:30pm', 'F', 'fadel@email.com', 'Mira Stanton', '+$5,670.00', 'Pending'],
-  ['Sep 8, 2026, 03:13pm', 'W', 'Wise - 5466xxxx', 'Carla Saris', '+$15,000.00', 'Completed'],
-  ['Sep 7, 2026, 1:00pm', 'P', 'Paypal - 3345xxxx', 'Aspen Geidt', '-$3,456.00', 'Cancelled'],
-  ['Sep 6, 2026, 07:00am', 'F', 'kikikarisma@email.com', 'Marcus Workman', '+$30,000.00', 'Pending'],
-];
-
 /* Figma: "MacBook Pro 14 - 20" — Payment History, Invoices, and Saved Methods */
 export function PaymentHistory() {
   const [activeTab, setActiveTab] = useState('transactions'); // 'transactions' | 'cards'
@@ -884,17 +1021,7 @@ export function PaymentHistory() {
     }
   };
 
-  const displayPayments = list.length > 0 ? list : paymentsFallback.map((p, i) => ({
-    _id: `fallback-${i}`,
-    referenceCode: `TRX-${4567890 + i}`,
-    type: 'booking_charge',
-    createdAt: p[0],
-    payer: { firstName: p[2] },
-    payee: { firstName: p[3] },
-    amount: parseFloat(p[4].replace(/[^0-9.-]/g, '')) || 100,
-    status: p[5].toLowerCase(),
-    method: p[1] === 'P' ? 'paypal' : 'card',
-  }));
+  const displayPayments = list;
 
   return (
     <Layout role="user">
@@ -1023,8 +1150,6 @@ export function PaymentHistory() {
               </div>
             </div>
 
-            {loading && <p style={{ color: '#888', padding: '10px 0' }}>Loading your transactions...</p>}
-
             <div className="table-wrap">
               <table className="table">
                 <thead>
@@ -1040,7 +1165,23 @@ export function PaymentHistory() {
                   </tr>
                 </thead>
                 <tbody>
-                  {displayPayments.map((p) => {
+                  {loading ? (
+                    [0, 1, 2, 3].map((k) => (
+                      <tr key={`sk-${k}`}>
+                        {[0, 1, 2, 3, 4, 5, 6, 7].map((c) => (
+                          <td key={c}>
+                            <span className="skeleton skeleton--text" style={{ width: c === 0 ? '80%' : '65%' }} />
+                          </td>
+                        ))}
+                      </tr>
+                    ))
+                  ) : displayPayments.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="empty-state">
+                        No transactions found.
+                      </td>
+                    </tr>
+                  ) : displayPayments.map((p) => {
                     const dateStr = p.createdAt
                       ? new Date(p.createdAt).toLocaleDateString('en-US', {
                           month: 'short',
@@ -1090,7 +1231,7 @@ export function PaymentHistory() {
                             {statusStr}
                           </span>
                         </td>
-                        <td>
+                        <td style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
                           <button
                             type="button"
                             className="chip-btn"
@@ -1107,6 +1248,41 @@ export function PaymentHistory() {
                           >
                             <FiFileText size={14} /> View Invoice
                           </button>
+                          {isSuccess && (
+                            <button
+                              type="button"
+                              className="chip-btn"
+                              style={{
+                                padding: '6px 10px',
+                                fontSize: '12px',
+                                background: '#fff',
+                                color: '#dc2626',
+                                border: '1px solid #fecaca',
+                              }}
+                              onClick={async () => {
+                                const input = window.prompt(
+                                  `Enter refund amount (max $${Number(p.amount || 0).toFixed(2)}):`,
+                                  String(Number(p.amount || 0).toFixed(2))
+                                );
+                                if (!input) return;
+                                const amount = Number(input);
+                                if (!Number.isFinite(amount) || amount <= 0) return;
+                                try {
+                                  await apiRequest(`/payments/${p._id}/refund`, {
+                                    method: 'POST',
+                                    body: { amount },
+                                  });
+                                  setActionMsg(`Refund of $${amount.toFixed(2)} requested successfully.`);
+                                  fetchPayments();
+                                  setTimeout(() => setActionMsg(''), 5000);
+                                } catch (err) {
+                                  alert(err?.message || 'Refund request failed.');
+                                }
+                              }}
+                            >
+                              Refund
+                            </button>
+                          )}
                         </td>
                       </tr>
                     );
@@ -1357,7 +1533,8 @@ function GiftPayModal({ onClose, onPaid, loading, amount }) {
 
 /* Figma: "MacBook Pro 14 - 30" — Gift cards */
 export function GiftCards() {
-  const currentUser = getCurrentUser() || {};
+  const { user: authUser } = useAuth();
+  const currentUser = authUser || {};
   const [value, setValue] = useState('50');
   const [customValue, setCustomValue] = useState('');
   const [via, setVia] = useState('email');

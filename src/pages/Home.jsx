@@ -85,15 +85,29 @@ export default function Home({ role = 'guest' }) {
     let active = true;
     setLoading(true);
     Promise.all([
-      apiRequest('/vehicles/search'),
+      apiRequest('/vehicles/home').catch(() => null),
       apiRequest('/vehicles/brands').catch(() => ({ data: [] })),
       localStorage.getItem('turn_and_burn_access_token')
         ? apiRequest('/vehicles/favorites/mine').catch(() => ({ data: [] }))
         : Promise.resolve({ data: [] }),
     ])
-      .then(([searchRes, brandsRes, favRes]) => {
+      .then(async ([homeRes, brandsRes, favRes]) => {
         if (!active) return;
-        const list = searchRes?.data?.results || searchRes?.data || [];
+        const homeData = homeRes?.data;
+        let list = Array.isArray(homeData)
+          ? homeData
+          : Array.isArray(homeData?.results)
+            ? homeData.results
+            : Array.isArray(homeData?.vehicles)
+              ? homeData.vehicles
+              : Array.isArray(homeData?.featured)
+                ? homeData.featured
+                : [];
+        if (list.length === 0) {
+          const searchRes = await apiRequest('/vehicles/search').catch(() => ({ data: [] }));
+          if (!active) return;
+          list = searchRes?.data?.results || searchRes?.data || [];
+        }
         const brandList = Array.isArray(brandsRes?.data) ? brandsRes.data : [];
         if (brandList.length > 0) {
           setBrands(brandList);
