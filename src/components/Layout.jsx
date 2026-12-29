@@ -6,7 +6,8 @@ import { TbFileText, TbReceipt, TbRoad, TbChartBar } from 'react-icons/tb';
 import { Link, navigate } from '../router';
 import { img } from '../data';
 import { useUI, Modal } from '../ui';
-import { clearSession, getRefreshToken, apiRequest, getCurrentUser, setCurrentUser } from '../lib/api';
+import { apiRequest } from '../lib/api';
+import { useAuth } from '../lib/authStore';
 
 /* role: 'guest' | 'user' | 'host' */
 export const base = (role) => (role === 'user' ? '/app' : role === 'host' ? '/host' : '');
@@ -21,24 +22,34 @@ export function Logo({ role = 'guest' }) {
 
 export function Header({ role = 'guest' }) {
   const { open } = useUI();
+  const { isAuthenticated } = useAuth();
   const [unread, setUnread] = useState(0);
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [notifLoading, setNotifLoading] = useState(false);
   const [notifications, setNotifications] = useState([]);
 
   const loadNotifications = () => {
-    if (role === 'guest') return;
-    apiRequest('/notifications?limit=30')
+    if (role === 'guest' || !isAuthenticated) return;
+    apiRequest('/notifications/unread-count')
       .then((res) => {
-        const count = res?.data?.unreadCount || 0;
+        const count = res?.data?.unreadCount ?? res?.data?.count ?? 0;
         setUnread(count);
-        setNotifications(res?.data?.notifications || []);
       })
       .catch(() => {});
+    if (notifOpen) {
+      apiRequest('/notifications?limit=30')
+        .then((res) => {
+          const count = res?.data?.unreadCount;
+          if (typeof count === 'number') setUnread(count);
+          setNotifications(res?.data?.notifications || []);
+        })
+        .catch(() => {});
+    }
   };
 
   const loadUnreadMessages = () => {
-    if (role === 'guest') return;
+    if (role === 'guest' || !isAuthenticated) return;
     apiRequest('/messages/unread-count')
       .then((res) => {
         const count = res?.data?.unreadCount || 0;
@@ -48,6 +59,13 @@ export function Header({ role = 'guest' }) {
   };
 
   useEffect(() => {
+    if (role === 'guest' || !isAuthenticated) {
+      setUnread(0);
+      setUnreadMessages(0);
+      setNotifications([]);
+      return undefined;
+    }
+
     loadNotifications();
     loadUnreadMessages();
 
@@ -67,7 +85,7 @@ export function Header({ role = 'guest' }) {
       clearInterval(interval);
       window.removeEventListener('focus', onFocus);
     };
-  }, [role]);
+  }, [role, isAuthenticated]);
 
   const handleMarkAllRead = async () => {
     setUnread(0);
@@ -135,7 +153,18 @@ export function Header({ role = 'guest' }) {
               type="button"
               className="btn-switch"
               style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-              onClick={() => setNotifOpen(true)}
+              onClick={() => {
+                setNotifOpen(true);
+                setNotifLoading(true);
+                apiRequest('/notifications?limit=30')
+                  .then((res) => {
+                    const count = res?.data?.unreadCount;
+                    if (typeof count === 'number') setUnread(count);
+                    setNotifications(res?.data?.notifications || []);
+                  })
+                  .catch(() => {})
+                  .finally(() => setNotifLoading(false));
+              }}
               aria-label="Notifications"
               title="Notifications"
             >
@@ -180,8 +209,37 @@ export function Header({ role = 'guest' }) {
             </button>
           </div>
           <div style={{ maxHeight: '75vh', overflowY: 'auto', padding: '0 20px 20px' }}>
-            {notifications.length === 0 ? (
-              <p style={{ color: '#888', textAlign: 'center', margin: '40px 0' }}>No notifications</p>
+            {notifLoading && notifications.length === 0 ? (
+              <div aria-label="Loading notifications">
+                {[0, 1, 2, 3, 4].map((k) => (
+                  <div
+                    key={k}
+                    style={{
+                      backgroundColor: '#f8fafc',
+                      border: '1px solid #e5e7eb',
+                      borderRadius: '12px',
+                      padding: '14px',
+                      marginBottom: '10px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+                      <span className="skeleton skeleton--text" style={{ width: '58%', height: '14px' }} />
+                      <span className="skeleton skeleton--circle" style={{ width: '16px', height: '16px', flexShrink: 0 }} />
+                    </div>
+                    <span className="skeleton skeleton--text" style={{ width: '92%' }} />
+                    <span className="skeleton skeleton--text" style={{ width: '68%' }} />
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '2px' }}>
+                      <span className="skeleton skeleton--text" style={{ width: '36%', height: '10px' }} />
+                      <span className="skeleton skeleton--text" style={{ width: '14%', height: '10px' }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : notifications.length === 0 ? (
+              <p className="empty-state" style={{ margin: '40px 0' }}>No notifications</p>
             ) : (
               notifications.map((n) => (
                 <div
@@ -248,6 +306,7 @@ export function StoreButtons({ size = 'md' }) {
 
 export function Footer({ role = 'guest' }) {
   const { open } = useUI();
+  const { user, isAuthenticated, patchProfile } = useAuth();
   const b = base(role);
   const [languages, setLanguages] = useState([]);
   const [currentLang, setCurrentLang] = useState(() => localStorage.getItem('turn_and_burn_lang') || 'en');
@@ -275,14 +334,13 @@ export function Footer({ role = 'guest' }) {
     const selectedName = selectedObj?.name || 'English';
 
     // If logged in, update language in profile
-    const user = getCurrentUser();
-    if (user && user._id) {
+    if (isAuthenticated && user?._id) {
       try {
         await apiRequest('/users/me', {
           method: 'PATCH',
           body: { language: selectedName },
         });
-        setCurrentUser({ ...user, language: selectedName });
+        patchProfile({ language: selectedName });
       } catch (err) {
         console.warn('Could not sync user language preference:', err.message);
       }
@@ -387,15 +445,17 @@ export default function Layout({ role = 'guest', children, footer = true, classN
 
 function MenuPanel({ items, onClose }) {
   const { open } = useUI();
-  const user = getCurrentUser() || {};
-  const name = user.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : 'Kaylynn Bergson';
+  const { user: authUser, isAuthenticated, patchProfile } = useAuth();
+  const user = authUser || {};
+  const name = user.firstName ? `${user.firstName} ${user.lastName || ''}`.trim() : 'Account';
   const [unreadMsg, setUnreadMsg] = useState(0);
 
   useEffect(() => {
+    if (!isAuthenticated) return;
     apiRequest('/messages/unread-count')
       .then((res) => setUnreadMsg(res?.data?.unreadCount || 0))
       .catch(() => {});
-  }, []);
+  }, [isAuthenticated]);
 
   const handleItemClick = async ({ to, action }) => {
     if (action === 'logout') {
@@ -413,8 +473,7 @@ function MenuPanel({ items, onClose }) {
           method: 'POST',
           body: { role: 'host' },
         });
-        const updated = { ...user, activeRole: 'host' };
-        setCurrentUser(updated);
+        patchProfile({ activeRole: 'host' });
       } catch (err) {
         console.warn('Could not switch role on server:', err.message);
       }
@@ -428,8 +487,7 @@ function MenuPanel({ items, onClose }) {
           method: 'POST',
           body: { role: 'guest' },
         });
-        const updated = { ...user, activeRole: 'guest' };
-        setCurrentUser(updated);
+        patchProfile({ activeRole: 'guest' });
       } catch (err) {
         console.warn('Could not switch role on server:', err.message);
       }
@@ -444,7 +502,26 @@ function MenuPanel({ items, onClose }) {
   return (
     <div className="side-menu">
       <div className="side-menu__head">
-        <img src={user.profilePhotoUrl || img('avatar-menu.jpg')} alt={name} />
+        {user.profilePhotoUrl ? (
+          <img src={user.profilePhotoUrl} alt={name} />
+        ) : (
+          <span
+            aria-label={name}
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: '50%',
+              background: '#e2e8f0',
+              color: '#334155',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              flexShrink: 0,
+            }}
+          >
+            <FiUser size={26} />
+          </span>
+        )}
         <strong>{name}</strong>
         <button type="button" className="icon-btn" aria-label="Close menu" onClick={onClose}>
           <IoClose size={26} />
@@ -523,22 +600,10 @@ export function HostMenu({ onClose }) {
 }
 
 export function LogoutModal({ onClose }) {
+  const { logout } = useAuth();
   const handleConfirmLogout = async () => {
-    try {
-      const refreshToken = getRefreshToken();
-      if (refreshToken) {
-        await apiRequest('/auth/logout', {
-          method: 'POST',
-          body: { refreshToken },
-        }).catch(() => {});
-      }
-    } catch {
-      
-    } finally {
-      clearSession();
-      onClose();
-      navigate('/');
-    }
+    await logout();
+    onClose();
   };
 
   return (

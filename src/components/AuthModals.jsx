@@ -400,23 +400,28 @@ export function LoginModal({ onClose, go, initialRole = 'guest' }) {
 }
 
 export function ForgotModal({ onClose, go }) {
+  const [step, setStep] = useState('forgot'); // 'forgot' | 'reset' | 'email-otp'
   const [email, setEmail] = useState('');
+  const [token, setToken] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
 
-  const handleSubmit = async (e) => {
+  const handleSubmitForgot = async (e) => {
     e.preventDefault();
     setError('');
     setMessage('');
     setLoading(true);
-
     try {
       await apiRequest('/auth/forgot-password', {
         method: 'POST',
         body: { email: email.trim() },
       });
       setMessage('Password reset instructions sent if this email is registered.');
+      setStep('reset');
     } catch (err) {
       setError(err.message || 'Failed to send password reset request');
     } finally {
@@ -424,10 +429,111 @@ export function ForgotModal({ onClose, go }) {
     }
   };
 
+  const handleSubmitReset = async (e) => {
+    e.preventDefault();
+    setError('');
+    setMessage('');
+    if (!token.trim() || !newPassword.trim()) {
+      setError('Please enter both the reset token and a new password.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await apiRequest('/auth/reset-password', {
+        method: 'POST',
+        body: { token: token.trim(), newPassword },
+      });
+      setMessage('Password updated successfully! You can now log in.');
+      setToken('');
+      setNewPassword('');
+    } catch (err) {
+      setError(err.message || 'Failed to reset password');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSendEmailOtp = async () => {
+    setError('');
+    setMessage('');
+    if (!email.trim()) {
+      setError('Please enter your email address first.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await apiRequest('/auth/otp/email/send', {
+        method: 'POST',
+        body: { email: email.trim() },
+      });
+      setOtpSent(true);
+      setMessage('Verification code sent to your email.');
+    } catch (err) {
+      setError(err.message || 'Failed to send email verification code');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyEmailOtp = async (e) => {
+    e.preventDefault();
+    setError('');
+    setMessage('');
+    if (!email.trim() || !otp.trim()) {
+      setError('Please enter your email and the OTP code.');
+      return;
+    }
+    setLoading(true);
+    try {
+      await apiRequest('/auth/otp/email/verify', {
+        method: 'POST',
+        body: { email: email.trim(), otp: otp.trim() },
+      });
+      setMessage('Email verified successfully!');
+      setOtp('');
+    } catch (err) {
+      setError(err.message || 'Invalid or expired email OTP');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const title =
+    step === 'reset'
+      ? 'Reset password'
+      : step === 'email-otp'
+        ? 'Verify email with OTP'
+        : 'Forget password';
+
   return (
     <Modal onClose={onClose} width={639} className="auth">
-      <ModalHeader title="Forget password" onClose={onClose} />
-      <form className="auth__body" onSubmit={handleSubmit}>
+      <ModalHeader title={title} onClose={onClose} />
+      <div className="auth__body">
+        <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', flexWrap: 'wrap' }}>
+          {[
+            ['forgot', 'Forgot Password'],
+            ['reset', 'Reset with Token'],
+            ['email-otp', 'Email OTP'],
+          ].map(([k, lbl]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => { setStep(k); setError(''); setMessage(''); }}
+              style={{
+                padding: '6px 12px',
+                borderRadius: '999px',
+                fontSize: '12px',
+                fontWeight: 600,
+                border: '1px solid #cbd5e1',
+                background: step === k ? '#0a5cff' : '#fff',
+                color: step === k ? '#fff' : '#334155',
+                cursor: 'pointer',
+              }}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
         {error && (
           <div style={{ color: '#ef4444', backgroundColor: '#fee2e2', padding: '10px 14px', borderRadius: '8px', marginBottom: '14px', fontSize: '14px' }}>
             {error}
@@ -438,25 +544,89 @@ export function ForgotModal({ onClose, go }) {
             {message}
           </div>
         )}
-        <Field label="Email">
-          <Input
-            type="email"
-            placeholder="Enter your registered email..."
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-        </Field>
-        <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading}>
-          {loading ? 'Submitting...' : 'Send Reset Link'}
-        </button>
+
+        {step === 'forgot' && (
+          <form onSubmit={handleSubmitForgot}>
+            <Field label="Email">
+              <Input
+                type="email"
+                placeholder="Enter your registered email..."
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </Field>
+            <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading}>
+              {loading ? 'Submitting...' : 'Send Reset Link'}
+            </button>
+          </form>
+        )}
+
+        {step === 'reset' && (
+          <form onSubmit={handleSubmitReset}>
+            <Field label="Reset Token">
+              <Input
+                placeholder="Paste the reset token from your email..."
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                required
+              />
+            </Field>
+            <Field label="New Password">
+              <Password
+                placeholder="Enter your new password..."
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+              />
+            </Field>
+            <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading}>
+              {loading ? 'Updating...' : 'Reset Password'}
+            </button>
+          </form>
+        )}
+
+        {step === 'email-otp' && (
+          <form onSubmit={handleVerifyEmailOtp}>
+            <Field label="Email">
+              <Input
+                type="email"
+                placeholder="Enter your email address..."
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </Field>
+            <div style={{ marginBottom: '14px' }}>
+              <button
+                type="button"
+                className="btn btn-outline btn-block"
+                onClick={handleSendEmailOtp}
+                disabled={loading}
+              >
+                {otpSent ? 'Resend Email OTP' : 'Send Email OTP'}
+              </button>
+            </div>
+            <Field label="Verification Code (OTP)">
+              <Input
+                placeholder="Enter 6-digit code..."
+                value={otp}
+                onChange={(e) => setOtp(e.target.value)}
+                required
+              />
+            </Field>
+            <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={loading}>
+              {loading ? 'Verifying...' : 'Verify Email'}
+            </button>
+          </form>
+        )}
+
         <p className="auth__switch">
           Remember your password?{' '}
           <button type="button" onClick={() => go('login')}>
             Log in
           </button>
         </p>
-      </form>
+      </div>
     </Modal>
   );
 }
