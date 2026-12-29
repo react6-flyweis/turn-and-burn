@@ -3,7 +3,7 @@ import { FiPhoneCall, FiMail, FiMapPin, FiChevronDown, FiChevronUp, FiClock, FiA
 import { TbSparkles, TbPigMoney, TbCircleCheck, TbCar, TbUserHeart, TbCalendarCheck, TbGauge } from 'react-icons/tb';
 import Layout from '../components/Layout';
 import { Testimonials } from '../components/Cards';
-import { img, blogPosts, LOREM, LOREM_LONG } from '../data';
+import { img } from '../data';
 import { apiRequest, getCurrentUser } from '../lib/api';
 import { DocumentSections, LegalDocPage, OfficialFaqList } from './LegalDocs';
 
@@ -11,7 +11,7 @@ const roleOf = (role) => role || 'guest';
 
 /* ---------------- About us (S2 / S9 / S49) ---------------- */
 const ABOUT_P =
-  "Lorem Ipsum is simply dummy text of the printing and typesetting industry. Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, when an unknown printer took a galley of type and scrambled it to make a type specimen book. It has survived not only five centuries, but also the leap into electronic typesetting, remaining essentially unchanged. It was popularised in the 1960s.";
+  'Turn and Burn connects drivers with trusted local hosts for flexible, transparent car rentals. Whether you need a daily commuter, family SUV, or luxury ride, our platform makes booking and hosting straightforward.';
 
 const CHAR_LIMIT = 260; // Only show 'Read More' if text exceeds this limit
 
@@ -174,14 +174,14 @@ export function About({ role }) {
       <section className="container">
         <div className="facts">
           <h2>Facts In Numbers</h2>
-          <p>Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco labo</p>
+          <p>Trusted by drivers and local hosts for reliable vehicle rentals across every trip.</p>
           <div className="facts__grid">
             <img className="facts__car" src={img('host-numbers.png')} alt="" />
             {[
-              [TbCar, stats?.carsListed != null ? `${stats.carsListed}+` : '540+', 'Cars'],
-              [TbUserHeart, stats?.happyCustomers != null ? `${stats.happyCustomers >= 1000 ? Math.round(stats.happyCustomers / 1000) + 'k+' : stats.happyCustomers + '+'}` : '20k+', 'Customers'],
-              [TbCalendarCheck, stats?.yearsExperience != null ? `${stats.yearsExperience}+` : '25+', 'Years'],
-              [TbGauge, stats?.milesDriven != null ? `${stats.milesDriven >= 1000000 ? Math.round(stats.milesDriven / 1000000) + 'm+' : stats.milesDriven >= 1000 ? Math.round(stats.milesDriven / 1000) + 'k+' : stats.milesDriven}` : '20m+', 'Miles'],
+              [TbCar, stats?.carsListed != null ? `${stats.carsListed}+` : '—', 'Cars'],
+              [TbUserHeart, stats?.happyCustomers != null ? `${stats.happyCustomers >= 1000 ? Math.round(stats.happyCustomers / 1000) + 'k+' : stats.happyCustomers + '+'}` : '—', 'Customers'],
+              [TbCalendarCheck, stats?.yearsExperience != null ? `${stats.yearsExperience}+` : '—', 'Years'],
+              [TbGauge, stats?.milesDriven != null ? `${stats.milesDriven >= 1000000 ? Math.round(stats.milesDriven / 1000000) + 'm+' : stats.milesDriven >= 1000 ? Math.round(stats.milesDriven / 1000) + 'k+' : stats.milesDriven}` : '—', 'Miles'],
             ].map(([I, n, l]) => (
               <div className="stat" key={l}>
                 <span>
@@ -202,16 +202,11 @@ export function About({ role }) {
 
 /* ---------------- Contact (S3 / S10) + FAQ (S48 host "More") ---------------- */
 const faqs = [
-  ['How does it work?', 'OpenPhone uses Internet to provide you with additional phone numbers on top of your existing devices. Download OpenPhone on your mobile or use it on the web to make and receive calls and messages.'],
-  ['What devices do you support?', LOREM],
-  ['Does OpenPhone use my phone plan’s minutes?', LOREM],
-  ['How good is the call quality?', LOREM],
-  ['What countries can I call and text?', LOREM],
-  ['Can I use OpenPhone with my team?', LOREM],
-  ['Can I distinguish between business and personal calls?', LOREM],
-  ['What if I want to cancel my subscription?', LOREM],
-  ['What number will my customers see when I call?', LOREM],
-  ['Can I use my OpenPhone number to receive two factor authentication (2FA) codes?', LOREM],
+  ['How do I book a car on Turn and Burn?', 'Search by location and dates, compare available vehicles, and complete your reservation securely online.'],
+  ['What documents do I need to rent?', 'A valid driver’s license and a verified payment method are required before picking up a vehicle.'],
+  ['How do I contact my host?', 'Use the built-in Inbox once your booking is confirmed to message your host directly about pickup or trip details.'],
+  ['Can I cancel or modify a booking?', 'Cancellation and modification options depend on the trip timing and policy shown during checkout and in your bookings.'],
+  ['How do I become a host?', 'Switch to Host from your account menu, complete onboarding, and list your first vehicle.'],
 ];
 
 export function Contact({ role, faq = false }) {
@@ -597,18 +592,24 @@ export function Contact({ role, faq = false }) {
             <h2>Contact Information</h2>
             <p>Say something to start a live support ticket!</p>
             <ul>
-              <li>
-                <FiPhoneCall size={22} />{' '}
-                <span>{infoLoading ? 'Loading phone...' : (companyInfo?.supportPhone || companyInfo?.phone || '+1 (800) 555-0200')}</span>
-              </li>
-              <li>
-                <FiMail size={22} />{' '}
-                <span>{infoLoading ? 'Loading email...' : (companyInfo?.supportEmail || companyInfo?.businessEmail || 'support@turnandburn.com')}</span>
-              </li>
-              <li>
-                <FiMapPin size={22} />{' '}
-                <span>{infoLoading ? 'Loading address...' : (companyInfo?.address || '100 Main Street, Suite 400, Charlotte, NC')}</span>
-              </li>
+              {(infoLoading || companyInfo?.supportPhone || companyInfo?.phone) && (
+                <li>
+                  <FiPhoneCall size={22} />{' '}
+                  <span>{infoLoading ? 'Loading phone...' : (companyInfo?.supportPhone || companyInfo?.phone)}</span>
+                </li>
+              )}
+              {(infoLoading || companyInfo?.supportEmail || companyInfo?.businessEmail) && (
+                <li>
+                  <FiMail size={22} />{' '}
+                  <span>{infoLoading ? 'Loading email...' : (companyInfo?.supportEmail || companyInfo?.businessEmail)}</span>
+                </li>
+              )}
+              {(infoLoading || companyInfo?.address) && (
+                <li>
+                  <FiMapPin size={22} />{' '}
+                  <span>{infoLoading ? 'Loading address...' : companyInfo?.address}</span>
+                </li>
+              )}
             </ul>
             <span className="contact__circle contact__circle--a" />
             <span className="contact__circle contact__circle--b" />
@@ -782,7 +783,20 @@ export function Contact({ role, faq = false }) {
                         alignItems: 'center',
                         cursor: 'pointer',
                       }}
-                      onClick={() => setExpandedTicketId(isExpanded ? null : t._id)}
+                      onClick={() => {
+                        const nextId = isExpanded ? null : t._id;
+                        setExpandedTicketId(nextId);
+                        if (nextId) {
+                          apiRequest(`/support-tickets/${nextId}`)
+                            .then((res) => {
+                              const detail = res?.data;
+                              if (detail && detail._id) {
+                                setMyTickets((prev) => prev.map((item) => (item._id === detail._id ? { ...item, ...detail } : item)));
+                              }
+                            })
+                            .catch(() => {});
+                        }
+                      }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
                         <span
@@ -1284,7 +1298,7 @@ function PostCard({ p, onSelect, idx = 0 }) {
         <b>{p.tag || p.category || 'General'}</b> {p.date || 'Recent'}
       </p>
       <h3>{p.title}</h3>
-      <p className="post__text">{p.excerpt || p.text || LOREM}</p>
+      <p className="post__text">{p.excerpt || p.text || ''}</p>
       <a
         href="#/blogs"
         onClick={(e) => {
@@ -1301,6 +1315,7 @@ function PostCard({ p, onSelect, idx = 0 }) {
 
 export function Blogs({ role }) {
   const [posts, setPosts] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [categories, setCategories] = useState([]);
   const [selectedCat, setSelectedCat] = useState('All');
   const [activeArticle, setActiveArticle] = useState(null);
@@ -1309,15 +1324,20 @@ export function Blogs({ role }) {
 
   useEffect(() => {
     let active = true;
+    setLoading(true);
     apiRequest('/blog?limit=50')
       .then((res) => {
         if (!active) return;
         const list = res?.data?.posts || res?.data || [];
-        if (Array.isArray(list) && list.length > 0) {
-          setPosts(list);
-        }
+        setPosts(Array.isArray(list) ? list : []);
       })
-      .catch((err) => console.warn('Could not load blog posts:', err.message));
+      .catch((err) => {
+        console.warn('Could not load blog posts:', err.message);
+        if (active) setPosts([]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
     apiRequest('/blog/categories')
       .then((res) => {
@@ -1383,8 +1403,8 @@ export function Blogs({ role }) {
       publishedAt: post.publishedAt,
       image: cover,
       fallbackImage: fallbackImgs[idx % fallbackImgs.length],
-      excerpt: post.excerpt || post.content?.slice(0, 200) || LOREM_LONG,
-      content: post.content || post.excerpt || LOREM_LONG,
+      excerpt: post.excerpt || post.content?.slice(0, 200) || '',
+      content: post.content || post.excerpt || '',
       author: typeof post.author === 'string' ? 'Turn & Burn Team' : `${post.author?.firstName || ''} ${post.author?.lastName || ''}`.trim() || 'Turn & Burn Team',
     };
   };
@@ -1412,36 +1432,15 @@ export function Blogs({ role }) {
       ? liveFormatted
       : liveFormatted.filter((p) => (p.category || '').toLowerCase() === selectedCat.toLowerCase());
 
-  // Distribute posts cleanly across Featured, Spotlight, Recent, and Popular
-  const featurePost = filteredPosts[0] || liveFormatted[0] || {
-    title: '5 Tips for Renting a Car in New York City',
-    tag: 'TIPS & GUIDES',
-    category: 'Tips & Guides',
-    date: '27 August 2026',
-    image: img('blog-feature.jpg'),
-    excerpt: "Navigating New York can be overwhelming - here's what every first-time renter should know before they hit the road.",
-    content: "Navigating New York can be overwhelming - here's what every first-time renter should know before they hit the road.\n\n" + LOREM_LONG,
-    author: 'Turn & Burn Team',
-  };
+  // Distribute live posts cleanly across Featured, Spotlight, Recent, and Popular
+  const featurePost = filteredPosts[0] || liveFormatted[0] || null;
+  const sidePost = filteredPosts[1] || liveFormatted[1] || null;
 
-  const sidePost = filteredPosts[1] || liveFormatted[1] || {
-    title: 'Why Electric Vehicles Are the Future of Car Rentals',
-    tag: 'INDUSTRY NEWS',
-    category: 'Industry News',
-    date: '20 August 2026',
-    image: img('blog-side.jpg'),
-    excerpt: 'With EV adoption accelerating, Turn & Burn is expanding its electric fleet to meet growing demand.',
-    content: 'With EV adoption accelerating, Turn & Burn is expanding its electric fleet to meet growing demand.\n\n' + LOREM_LONG,
-    author: 'Turn & Burn Team',
-  };
-
-  // Recent: remaining items starting from index 2
   const remaining = filteredPosts.length > 2 ? filteredPosts.slice(2) : liveFormatted.slice(2);
-  const fullRecent = remaining.length > 0 ? remaining : blogPosts.recent;
+  const fullRecent = remaining;
   const recentList = showAllRecent ? fullRecent : fullRecent.slice(0, 3);
 
-  // Popular: show all live posts or curated popular posts
-  const fullPopular = liveFormatted.length >= 4 ? liveFormatted.slice(1) : blogPosts.popular;
+  const fullPopular = liveFormatted.length > 1 ? liveFormatted.slice(1) : [];
   const popularList = showAllPopular ? fullPopular : fullPopular.slice(0, 6);
 
   return (
@@ -1486,6 +1485,27 @@ export function Blogs({ role }) {
         </div>
       </section>
 
+      {loading ? (
+        <section className="container" style={{ padding: '24px 0 60px' }} aria-label="Loading blog posts">
+          <span className="skeleton" style={{ width: '100%', height: 320, borderRadius: 16, marginBottom: 32 }} />
+          <div className="post-grid">
+            {[0, 1, 2].map((k) => (
+              <div key={k} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <span className="skeleton" style={{ width: '100%', height: 190, borderRadius: 12 }} />
+                <span className="skeleton skeleton--text" style={{ width: '40%' }} />
+                <span className="skeleton skeleton--title" style={{ width: '85%' }} />
+                <span className="skeleton skeleton--text" style={{ width: '95%' }} />
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : !featurePost ? (
+        <section className="container empty-state" style={{ padding: '64px 16px' }}>
+          <h2 style={{ color: '#0f172a', marginBottom: 8 }}>No articles found</h2>
+          <p>There are no published blog posts in this category yet.</p>
+        </section>
+      ) : (
+      <>
       {/* Featured Post Card */}
       <section className="container blog-feature">
         <img
@@ -1513,17 +1533,21 @@ export function Blogs({ role }) {
       </section>
 
       {/* Recent Posts Section */}
+      {(sidePost || recentList.length > 0) && (
       <section className="container blog-section">
         <div className="blog-section__head">
           <h2>Our Recent Post</h2>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => setShowAllRecent(!showAllRecent)}
-          >
-            {showAllRecent ? 'Show Less' : 'View All'}
-          </button>
+          {fullRecent.length > 3 && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setShowAllRecent(!showAllRecent)}
+            >
+              {showAllRecent ? 'Show Less' : 'View All'}
+            </button>
+          )}
         </div>
+        {sidePost && (
         <div className="blog-side">
           <img
             src={sidePost.image}
@@ -1548,24 +1572,31 @@ export function Blogs({ role }) {
             </button>
           </div>
         </div>
+        )}
+        {recentList.length > 0 && (
         <div className="post-grid">
           {recentList.map((p, idx) => (
             <PostCard key={p.id || p.title || idx} p={p} onSelect={handleSelectArticle} idx={idx} />
           ))}
         </div>
+        )}
       </section>
+      )}
 
       {/* Popular Posts Section */}
+      {popularList.length > 0 && (
       <section className="container blog-section">
         <div className="blog-section__head">
           <h2>Popular Post</h2>
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            onClick={() => setShowAllPopular(!showAllPopular)}
-          >
-            {showAllPopular ? 'Show Less' : 'View All'}
-          </button>
+          {fullPopular.length > 6 && (
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => setShowAllPopular(!showAllPopular)}
+            >
+              {showAllPopular ? 'Show Less' : 'View All'}
+            </button>
+          )}
         </div>
         <div className="post-grid">
           {popularList.map((p, idx) => (
@@ -1573,6 +1604,9 @@ export function Blogs({ role }) {
           ))}
         </div>
       </section>
+      )}
+      </>
+      )}
 
       {/* Full Article Reader Modal */}
       {activeArticle && (
@@ -1689,7 +1723,7 @@ export function Blogs({ role }) {
                       .split('\n\n')
                       .filter(Boolean)
                       .map((para, i) => <p key={i}>{para}</p>)
-                  : <p>{activeArticle.excerpt || LOREM_LONG}</p>}
+                  : <p>{activeArticle.excerpt || ''}</p>}
               </div>
 
               <div style={{ marginTop: 32, paddingTop: 20, borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end' }}>

@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FiChevronDown, FiFileText, FiShield, FiTruck, FiDollarSign, FiAlertTriangle, FiCheckSquare, FiTrash2, FiHelpCircle, FiPhoneCall, FiMail, FiMapPin, FiGlobe } from 'react-icons/fi';
 import Layout, { base } from '../components/Layout';
 import { Link } from '../router';
-import { COMPANY_CONTACT, LEGAL_DOCUMENTS, LEGAL_DOCS_ORDER, OFFICIAL_FAQS } from '../legalContent';
+import { COMPANY_CONTACT, LEGAL_DOCUMENTS, LEGAL_DOCS_ORDER } from '../legalContent';
+import { apiRequest } from '../lib/api';
 import './LegalDocs.css';
 
 const DOC_META = {
@@ -93,7 +94,82 @@ function renderBlock(block, idx) {
   return null;
 }
 
+const API_DOC_SLUGS = new Set(['terms', 'privacy']);
+
 export function DocumentSections({ slug }) {
+  const isApiDoc = API_DOC_SLUGS.has(slug);
+  const [cmsSections, setCmsSections] = useState([]);
+  const [loading, setLoading] = useState(isApiDoc);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!API_DOC_SLUGS.has(slug)) {
+      setCmsSections([]);
+      setLoading(false);
+      setError('');
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    setError('');
+    setCmsSections([]);
+    apiRequest(`/content/${slug}`)
+      .then((res) => {
+        if (!active) return;
+        const sections = Array.isArray(res?.data?.sections) ? res.data.sections : [];
+        const sorted = [...sections].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+        setCmsSections(sorted);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err?.message || `Unable to load ${slug} content from server.`);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [slug]);
+
+  if (isApiDoc) {
+    if (loading) {
+      return (
+        <div className="terms__card">
+          <p style={{ color: '#64748b' }}>Loading content...</p>
+        </div>
+      );
+    }
+    if (error) {
+      return (
+        <div className="terms__card">
+          <p style={{ color: '#dc2626' }}>{error}</p>
+        </div>
+      );
+    }
+    if (cmsSections.length === 0) {
+      return (
+        <div className="terms__card">
+          <p style={{ color: '#64748b' }}>No content published yet.</p>
+        </div>
+      );
+    }
+    return (
+      <>
+        {cmsSections.map((sec, idx) => (
+          <div className="terms__card" key={sec._id || `${slug}-cms-${idx}`}>
+            {(sec.heading || sec.title) && <h2>{sec.heading || sec.title}</h2>}
+            {Array.isArray(sec.blocks) ? (
+              sec.blocks.map((block, bi) => renderBlock(block, bi))
+            ) : (
+              <p style={{ whiteSpace: 'pre-wrap' }}>{sec.content || sec.body || ''}</p>
+            )}
+          </div>
+        ))}
+      </>
+    );
+  }
+
   const doc = LEGAL_DOCUMENTS[slug] || LEGAL_DOCUMENTS.terms;
   return (
     <>
@@ -156,28 +232,67 @@ function ContactCard() {
 
 export function OfficialFaqList({ defaultOpen = 0 }) {
   const [openIdx, setOpenIdx] = useState(defaultOpen);
+  const [faqs, setFaqs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError('');
+    apiRequest('/content/faq')
+      .then((res) => {
+        if (!active) return;
+        const sections = Array.isArray(res?.data?.sections)
+          ? res.data.sections
+          : Array.isArray(res?.data)
+            ? res.data
+            : [];
+        const sorted = [...sections].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+        setFaqs(sorted);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err?.message || 'Unable to load FAQs from server.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (loading) {
+    return <p style={{ color: '#64748b', padding: '16px 0' }}>Loading FAQs...</p>;
+  }
+  if (error) {
+    return <p style={{ color: '#dc2626', padding: '16px 0' }}>{error}</p>;
+  }
+  if (faqs.length === 0) {
+    return <p style={{ color: '#64748b', padding: '16px 0' }}>No FAQs published yet.</p>;
+  }
+
   return (
     <div className="faq__list">
-      {OFFICIAL_FAQS.map((item, i) => {
+      {faqs.map((item, i) => {
         const isOpen = openIdx === i;
+        const question = item.title || item.question || '';
+        const answer = item.content || item.answer || '';
         return (
-          <div className={`faq__item ${isOpen ? 'is-open' : ''}`} key={item.question}>
+          <div className={`faq__item ${isOpen ? 'is-open' : ''}`} key={item._id || question || i}>
             <button type="button" onClick={() => setOpenIdx(isOpen ? -1 : i)}>
-              <span>{item.question}</span>
+              <span>{question}</span>
               <FiChevronDown size={28} strokeWidth={1.5} />
             </button>
             {isOpen && (
               <div className="faq__answer">
-                {item.paragraphs.map((p, pi) => (
-                  <p key={pi}>{p}</p>
-                ))}
-                {item.bullets.length > 0 && (
-                  <ul className="legal-list">
-                    {item.bullets.map((b, bi) => (
-                      <li key={bi}>{b}</li>
-                    ))}
-                  </ul>
+                {item.category && (
+                  <p style={{ fontSize: '12px', fontWeight: 600, color: '#0a5cff', marginBottom: '6px' }}>
+                    {item.category}
+                  </p>
                 )}
+                <p style={{ whiteSpace: 'pre-wrap' }}>{answer}</p>
               </div>
             )}
           </div>
