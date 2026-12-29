@@ -728,6 +728,15 @@ export function Book() {
       if (newBookingId) {
         setCreatedBookingId(newBookingId);
 
+        if (appliedPromo) {
+          await apiRequest('/payments/promo/apply', {
+            method: 'POST',
+            body: { code: appliedPromo, bookingId: newBookingId },
+          }).catch((promoErr) => {
+            console.warn('Promo apply note:', promoErr?.message);
+          });
+        }
+
         const chargePayload = {
           bookingId: newBookingId,
           method: paymentMethod === 'cash' ? 'cash' : 'card',
